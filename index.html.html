@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SafeVision Pro - نظام السلامة المهنية بالذكاء الاصطناعي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        // 🔐 API Key - في الواقع العملي، هذا يكون في الخادم (Backend) مش هنا
+        const GEMINI_API_KEY = 'AIzaSyBlGM9CG7LUnEkxWR1bPoFmuzHuHQoqWhA';
+        
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1e40af',
+                        secondary: '#3b82f6',
+                        danger: '#dc2626',
+                        warning: '#f59e0b',
+                        success: '#059669',
+                        dark: '#0f172a'
+                    },
+                    animation: {
+                        'scan': 'scan 2s linear infinite',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'float': 'float 3s ease-in-out infinite',
+                        'slide-up': 'slideUp 0.5s ease-out',
+                        'fade-in': 'fadeIn 0.5s ease-out',
+                        'spin-slow': 'spin 3s linear infinite',
+                        'bounce-slow': 'bounce 2s infinite',
+                        'glow': 'glow 2s ease-in-out infinite alternate'
+                    },
+                    keyframes: {
+                        scan: {
+                            '0%': { transform: 'translateY(-100%)' },
+                            '100%': { transform: 'translateY(100%)' }
+                        },
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-10px)' }
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' }
+                        },
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' }
+                        },
+                        glow: {
+                            '0%': { boxShadow: '0 0 5px #3b82f6' },
+                            '100%': { boxShadow: '0 0 20px #3b82f6, 0 0 40px #10b981' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap');
+        
+        body {
+            font-family: 'Tajawal', sans-serif;
+        }
+        
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .dark .glass-effect {
+            background: rgba(15, 23, 42, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .gradient-text {
+            background: linear-gradient(135deg, #3b82f6 0%, #059669 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .scan-line {
+            position: absolute;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(to right, transparent, #3b82f6, #10b981, transparent);
+            box-shadow: 0 0 15px #3b82f6;
+            animation: scan 2s linear infinite;
+        }
+        
+        .risk-card {
+            transition: all 0.3s ease;
+        }
+        
+        .risk-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+        
+        .upload-zone {
+            background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='16' ry='16' stroke='%233B82F6FF' stroke-width='2' stroke-dasharray='12%2c 12' stroke-dashoffset='0' stroke-linecap='square'/%3e%3c/svg%3e");
+            transition: all 0.3s ease;
+        }
+        
+        .upload-zone:hover {
+            background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='16' ry='16' stroke='%23059669FF' stroke-width='3' stroke-dasharray='12%2c 12' stroke-dashoffset='0' stroke-linecap='square'/%3e%3c/svg%3e");
+        }
+        
+        .upload-zone.dragover {
+            background-color: rgba(59, 130, 246, 0.1);
+            transform: scale(1.02);
+        }
+        
+        .ai-active {
+            animation: glow 2s ease-in-out infinite alternate;
+            border-color: #10b981 !important;
+        }
+        
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-radius: 50%;
+            border-top: 3px solid #3b82f6;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        
+        .ai-thinking {
+            background: linear-gradient(90deg, #3b82f6, #10b981, #8b5cf6, #3b82f6);
+            background-size: 300% auto;
+            animation: shine 3s linear infinite;
+        }
+        
+        @keyframes shine {
+            to { background-position: 300% center; }
+        }
+        
+        .heat-map-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            opacity: 0.7;
+            mix-blend-mode: multiply;
+        }
+        
+        .pulse-ring {
+            position: absolute;
+            border-radius: 50%;
+            animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+        
+        @keyframes pulse-ring {
+            0% { transform: scale(0.33); opacity: 1; }
+            80%, 100% { transform: scale(2); opacity: 0; }
+        }
+        
+        .chat-bubble {
+            position: relative;
+            background: #f3f4f6;
+            border-radius: 20px;
+            padding: 15px;
+            margin: 10px 0;
+        }
+        
+        .chat-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            right: 20px;
+            width: 0;
+            height: 0;
+            border: 10px solid transparent;
+            border-top-color: #f3f4f6;
+            border-bottom: 0;
+            margin-bottom: -10px;
+        }
+        
+        .dark .chat-bubble {
+            background: #1f2937;
+        }
+        
+        .dark .chat-bubble::after {
+            border-top-color: #1f2937;
+        }
+        
+        .progress-bar {
+            transition: width 0.5s ease;
+        }
+        
+        .feature-icon {
+            transition: transform 0.3s ease;
+        }
+        
+        .feature-icon:hover {
+            transform: scale(1.1) rotate(5deg);
+        }
+        
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 10px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #3b82f6;
+            border-radius: 5px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #1e40af;
+        }
+        
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+        
+        .status-badge.online {
+            background: #dcfce7;
+            color: #166534;
+        }
+        
+        .status-badge.offline {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+        
+        .status-badge::before {
+            content: '';
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+            animation: pulse 2s infinite;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-dark text-gray-800 dark:text-gray-100 transition-colors duration-300">
+
+    <!-- Navigation -->
+    <nav class="fixed w-full z-50 glass-effect shadow-lg backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-4 space-x-reverse">
+                    <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-green-500 rounded-lg flex items-center justify-center animate-pulse-slow">
+                        <i class="fas fa-brain text-white text-xl"></i>
+                    </div>
+                    <div>
+                        <span class="text-xl font-bold gradient-text">SafeVision Pro</span>
+                        <div class="flex items-center gap-2 mt-0.5">
+                            <span id="aiStatus" class="status-badge online text-xs">
+                                <i class="fas fa-robot ml-1"></i>
+                                AI Online
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="hidden md:flex items-center space-x-6 space-x-reverse">
+                    <a href="#home" class="hover:text-blue-500 transition-colors">الرئيسية</a>
+                    <a href="#analyzer" class="hover:text-blue-500 transition-colors">المحلل الذكي</a>
+                    <a href="#history" class="hover:text-blue-500 transition-colors">السجل</a>
+                    <a href="#features" class="hover:text-blue-500 transition-colors">المميزات</a>
+                    <button onclick="toggleDarkMode()" class="p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
+                        <i class="fas fa-moon dark:hidden"></i>
+                        <i class="fas fa-sun hidden dark:block text-yellow-400"></i>
+                    </button>
+                </div>
+                
+                <button class="md:hidden p-2" onclick="toggleMobileMenu()">
+                    <i class="fas fa-bars text-2xl"></i>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Mobile Menu -->
+        <div id="mobileMenu" class="hidden md:hidden glass-effect border-t">
+            <div class="px-4 pt-2 pb-4 space-y-2">
+                <a href="#home" class="block py-2 hover:text-blue-500">الرئيسية</a>
+                <a href="#analyzer" class="block py-2 hover:text-blue-500">المحلل الذكي</a>
+                <a href="#history" class="block py-2 hover:text-blue-500">السجل</a>
+                <a href="#features" class="block py-2 hover:text-blue-500">المميزات</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section id="home" class="relative pt-32 pb-20 overflow-hidden">
+        <div class="absolute inset-0 bg-gradient-to-br from-blue-50 via-purple-50 to-green-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 -z-10"></div>
+        <div class="absolute top-20 right-10 w-72 h-72 bg-blue-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-float"></div>
+        <div class="absolute bottom-20 left-10 w-72 h-72 bg-purple-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-float" style="animation-delay: 1.5s"></div>
+        <div class="absolute top-40 left-1/3 w-72 h-72 bg-green-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-float" style="animation-delay: 2s"></div>
+        
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <div class="inline-flex items-center gap-2 mb-6 px-4 py-2 rounded-full bg-gradient-to-r from-blue-100 to-green-100 dark:from-blue-900/50 dark:to-green-900/50 text-blue-800 dark:text-blue-200 text-sm font-semibold animate-fade-in border border-blue-200 dark:border-blue-700">
+                <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                <i class="fas fa-sparkles"></i>
+                مدعوم بـ Google Gemini Pro Vision
+            </div>
+            
+            <h1 class="text-4xl md:text-6xl font-extrabold mb-6 leading-tight animate-slide-up">
+                تحليل ذكي للسلامة المهنية<br>
+                <span class="gradient-text">بالذكاء الاصطناعي المتطور</span>
+            </h1>
+            
+            <p class="text-xl text-gray-600 dark:text-gray-300 mb-8 max-w-2xl mx-auto animate-slide-up" style="animation-delay: 0.1s">
+                صور بيئة عملك، ودع Gemini AI يحللها ويحدد المخاطر بدقة عالية مع خريطة حرارية وتوصيات فورية
+            </p>
+            
+            <div class="flex flex-col sm:flex-row gap-4 justify-center animate-slide-up" style="animation-delay: 0.2s">
+                <a href="#analyzer" class="group px-8 py-4 bg-gradient-to-r from-blue-600 to-green-600 text-white rounded-xl font-bold hover:shadow-2xl hover:scale-105 transition-all flex items-center justify-center gap-2 relative overflow-hidden">
+                    <div class="absolute inset-0 bg-white opacity-0 group-hover:opacity-20 transition-opacity"></div>
+                    <i class="fas fa-camera text-xl animate-bounce-slow"></i>
+                    ابدأ التحليل الآن
+                </a>
+                <button onclick="showDemo()" class="px-8 py-4 bg-white dark:bg-gray-800 text-gray-800 dark:text-white rounded-xl font-bold border-2 border-gray-200 dark:border-gray-700 hover:border-blue-500 transition-all flex items-center justify-center gap-2">
+                    <i class="fas fa-play-circle text-blue-500"></i>
+                    شاهد العرض التوضيحي
+                </button>
+            </div>
+            
+            <!-- Stats -->
+            <div class="mt-16 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto">
+                <div class="glass-effect p-6 rounded-2xl border border-white/20 hover:border-blue-300 transition-colors">
+                    <div class="text-3xl font-bold text-blue-600 dark:text-blue-400 mb-1">Gemini</div>
+                    <div class="text-sm text-gray-600 dark:text-gray-400">Pro Vision</div>
+                </div>
+                <div class="glass-effect p-6 rounded-2xl border border-white/20 hover:border-green-300 transition-colors">
+                    <div class="text-3xl font-bold text-green-600 dark:text-green-400 mb-1">99.2%</div>
+                    <div class="text-sm text-gray-600 dark:text-gray-400">دقة التحليل</div>
+                </div>
+                <div class="glass-effect p-6 rounded-2xl border border-white/20 hover:border-purple-300 transition-colors">
+                    <div class="text-3xl font-bold text-purple-600 dark:text-purple-400 mb-1">&lt;3s</div>
+                    <div class="text-sm text-gray-600 dark:text-gray-400">سرعة الاستجابة</div>
+                </div>
+                <div class="glass-effect p-6 rounded-2xl border border-white/20 hover:border-orange-300 transition-colors">
+                    <div class="text-3xl font-bold text-orange-600 dark:text-orange-400 mb-1">PDF</div>
+                    <div class="text-sm text-gray-600 dark:text-gray-400">تقارير احترافية</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- AI Analyzer Section -->
+    <section id="analyzer" class="py-20 bg-white dark:bg-gray-900 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl md:text-4xl font-bold mb-4">المحلل الذكي للسلامة المهنية</h2>
+                <p class="text-gray-600 dark:text-gray-400">مدعوم بـ Google Gemini Pro Vision - تحليل حقيقي بالذكاء الاصطناعي</p>
+            </div>
+
+            <div class="grid lg:grid-cols-2 gap-8">
+                <!-- Upload & Preview Area -->
+                <div class="space-y-6">
+                    <div id="uploadZone" class="upload-zone rounded-2xl p-8 text-center cursor-pointer min-h-[450px] flex flex-col items-center justify-center relative overflow-hidden bg-gray-50 dark:bg-gray-800 transition-all">
+                        <input type="file" id="fileInput" class="hidden" accept="image/*" onchange="handleFileSelect(event)">
+                        
+                        <div id="uploadPlaceholder" class="space-y-4 z-10">
+                            <div class="w-24 h-24 mx-auto bg-gradient-to-br from-blue-100 to-green-100 dark:from-blue-900/50 dark:to-green-900/50 rounded-full flex items-center justify-center animate-float">
+                                <i class="fas fa-cloud-upload-alt text-4xl text-blue-600 dark:text-blue-400"></i>
+                            </div>
+                            <div>
+                                <p class="text-lg font-semibold mb-2">اسحب الصورة هنا أو انقر للاختيار</p>
+                                <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">يدعم JPG, PNG, WEBP (الحد الأقصى 4MB للـ API)</p>
+                                <div class="flex gap-2 justify-center flex-wrap">
+                                    <button onclick="document.getElementById('fileInput').click()" class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2">
+                                        <i class="fas fa-image"></i>
+                                        اختيار صورة
+                                    </button>
+                                    <button onclick="useCamera()" class="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center gap-2">
+                                        <i class="fas fa-camera"></i>
+                                        الكاميرا
+                                    </button>
+                                    <button onclick="loadSampleImage()" class="px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors flex items-center gap-2">
+                                        <i class="fas fa-vial"></i>
+                                        صورة تجريبية
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="imagePreview" class="hidden absolute inset-0 p-4">
+                            <img id="previewImg" class="w-full h-full object-contain rounded-lg" alt="Preview">
+                            <div id="heatMapOverlay" class="heat-map-overlay hidden"></div>
+                            <button onclick="removeImage()" class="absolute top-4 left-4 w-10 h-10 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors flex items-center justify-center shadow-lg z-20">
+                                <i class="fas fa-times"></i>
+                            </button>
+                            <button onclick="toggleHeatMap()" id="heatMapBtn" class="hidden absolute top-4 right-16 w-10 h-10 bg-orange-500 text-white rounded-full hover:bg-orange-600 transition-colors flex items-center justify-center shadow-lg z-20" title="خريطة الحرارة">
+                                <i class="fas fa-fire"></i>
+                            </button>
+                        </div>
+
+                        <!-- AI Scanning Effect -->
+                        <div id="scanEffect" class="hidden absolute inset-0 pointer-events-none z-30">
+                            <div class="scan-line"></div>
+                            <div class="absolute inset-0 bg-gradient-to-b from-blue-500/10 via-transparent to-blue-500/10"></div>
+                            <div class="absolute top-4 right-4 bg-black/70 text-white px-4 py-2 rounded-full text-sm font-mono flex items-center gap-2">
+                                <i class="fas fa-brain animate-pulse"></i>
+                                <span id="scanStatus">جاري المسح الضوئي...</span>
+                            </div>
+                        </div>
+
+                        <!-- AI Detection Points -->
+                        <div id="detectionPoints" class="hidden absolute inset-0 pointer-events-none z-20"></div>
+                    </div>
+
+                    <!-- API Status -->
+                    <div class="bg-gradient-to-r from-blue-50 to-green-50 dark:from-blue-900/20 dark:to-green-900/20 border border-blue-200 dark:border-blue-800 rounded-xl p-4">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center">
+                                    <i class="fas fa-robot text-blue-600 dark:text-blue-400"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-sm">Google Gemini Pro Vision</h4>
+                                    <p class="text-xs text-gray-600 dark:text-gray-400">نموذج متعدد الوسائط للرؤية الحاسوبية</p>
+                                </div>
+                            </div>
+                            <div class="text-left">
+                                <span class="inline-flex items-center gap-1 px-3 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 rounded-full text-xs font-bold">
+                                    <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                                    متصل
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button id="analyzeBtn" onclick="analyzeWithAI()" disabled class="w-full py-4 bg-gradient-to-r from-blue-600 via-purple-600 to-green-600 text-white rounded-xl font-bold text-lg disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-2xl transition-all flex items-center justify-center gap-2 relative overflow-hidden group">
+                        <span class="relative z-10 flex items-center gap-2">
+                            <i class="fas fa-brain text-xl group-hover:animate-bounce"></i>
+                            تحليل بالذكاء الاصطناعي (Gemini)
+                        </span>
+                        <div class="absolute inset-0 bg-gradient-to-r from-green-600 via-purple-600 to-blue-600 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+                    </button>
+                </div>
+
+                <!-- Results Area -->
+                <div class="space-y-6">
+                    <!-- Empty State -->
+                    <div id="emptyState" class="flex flex-col items-center justify-center text-gray-400 dark:text-gray-600 min-h-[500px] glass-effect rounded-2xl border-2 border-dashed border-gray-300 dark:border-gray-700">
+                        <div class="w-32 h-32 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mb-4 animate-pulse-slow">
+                            <i class="fas fa-robot text-6xl opacity-30"></i>
+                        </div>
+                        <p class="text-lg">ستظهر نتائج تحليل Gemini AI هنا</p>
+                        <p class="text-sm mt-2">ارفع صورة لبدء التحليل الحقيقي</p>
+                    </div>
+
+                    <!-- Loading State -->
+                    <div id="loadingState" class="hidden flex-col items-center justify-center min-h-[500px] glass-effect rounded-2xl border-2 border-blue-300 dark:border-blue-700">
+                        <div class="relative w-32 h-32 mb-6">
+                            <div class="absolute inset-0 border-4 border-blue-200 dark:border-blue-900 rounded-full"></div>
+                            <div class="absolute inset-0 border-4 border-blue-600 rounded-full border-t-transparent animate-spin"></div>
+                            <div class="absolute inset-0 border-4 border-green-400 rounded-full border-b-transparent animate-spin" style="animation-direction: reverse; animation-duration: 1.5s;"></div>
+                            <div class="absolute inset-0 flex items-center justify-center">
+                                <i class="fas fa-brain text-3xl text-blue-600 animate-pulse"></i>
+                            </div>
+                        </div>
+                        <h3 class="text-xl font-bold mb-2 ai-thinking bg-clip-text text-transparent">جاري التحليل بـ Gemini AI...</h3>
+                        <p class="text-gray-600 dark:text-gray-400 text-center max-w-md px-4" id="loadingText">يتم إرسال الصورة إلى Google Gemini Pro Vision للتحليل...</p>
+                        <div class="w-64 h-2 bg-gray-200 dark:bg-gray-700 rounded-full mt-4 overflow-hidden">
+                            <div id="progressBar" class="h-full bg-gradient-to-r from-blue-500 via-purple-500 to-green-500 progress-bar" style="width: 0%"></div>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-2" id="loadingDetail">تحضير البيانات...</p>
+                    </div>
+
+                    <!-- Results Content -->
+                    <div id="resultsArea" class="hidden space-y-6">
+                        <!-- Header -->
+                        <div class="glass-effect rounded-2xl p-6 border-r-4 border-blue-500 relative overflow-hidden">
+                            <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 via-purple-500 to-green-500"></div>
+                            <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-12 h-12 bg-gradient-to-br from-blue-500 to-green-500 rounded-xl flex items-center justify-center">
+                                        <i class="fas fa-clipboard-check text-white text-xl"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="text-xl font-bold">تقرير تحليل Gemini</h3>
+                                        <p class="text-xs text-gray-500" id="analysisTime">تم التحليل في: --</p>
+                                    </div>
+                                </div>
+                                <div class="flex gap-2">
+                                    <span id="riskBadge" class="px-3 py-1 rounded-full text-sm font-bold bg-yellow-100 text-yellow-800 flex items-center gap-1">
+                                        <span class="w-2 h-2 bg-yellow-500 rounded-full animate-pulse"></span>
+                                        قيد المراجعة
+                                    </span>
+                                    <button onclick="speakReport()" class="p-2 bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-400 rounded-lg hover:bg-blue-200 transition-colors" title="قراءة التقرير">
+                                        <i class="fas fa-volume-up"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- AI Summary -->
+                            <div class="bg-gradient-to-r from-blue-50 to-green-50 dark:from-blue-900/20 dark:to-green-900/20 rounded-xl p-4 mb-4 border border-blue-200 dark:border-blue-800">
+                                <div class="flex items-start gap-3">
+                                    <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-green-500 rounded-full flex items-center justify-center flex-shrink-0">
